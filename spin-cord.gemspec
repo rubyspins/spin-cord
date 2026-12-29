@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.description = "Discord messages, polls, webhooks, slash commands, interaction verification and OAuth2 sign-in."
   spec.license = "MIT"
   spec.homepage = "https://github.com/rubyspins/spin-cord"
-  spec.required_ruby_version = ">= 3.2"
+  spec.required_ruby_version = ">= 3.4"
 
   # Explicit file list works before the first git commit and ships both require spellings.
   spec.files = [
