@@ -72,7 +72,7 @@ module SpinCord
     def request(method, url, headers, body)
       answer = send_once(method, url, headers, body)
       status = answer.status
-      raise Unavailable.new(status, "Discord sign-in is unavailable") if status.zero? || status >= 500
+      raise Unavailable.new(status, "Discord sign-in is unavailable") if status.zero? || status == 429 || status >= 500
       raise BadCredential.new(status, "Discord credential was refused") unless status >= 200 && status < 300
 
       record = JSON.parse(answer.body)

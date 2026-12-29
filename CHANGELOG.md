@@ -2,4 +2,6 @@
 
 ## 0.1.0
 
-- Add bot HTTP calls, Ed25519 interaction verification, OAuth2 sign-in and message splitting for CRuby and Spinel.
+- Send, edit, reply to, pin, react to and delete Discord messages on CRuby and Spinel. Add DMs, embeds, polls, webhooks and Unicode message splitting.
+- Register slash commands, verify Ed25519 signatures, acknowledge interactions and sign in with OAuth2.
+- Track rate limits, expose long retry delays and support optional persistent HTTP sessions.

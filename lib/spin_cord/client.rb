@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "limits"
+require_relative "messages"
 require_relative "transport"
 require_relative "version"
 
@@ -27,7 +29,18 @@ module SpinCord
     # The recipient cannot receive a message from the bot.
     class Unreachable < Error; end
 
+    class RateLimited < Error
+      attr_reader :retry_after
+
+      def initialize(seconds, code = nil)
+        @retry_after = seconds
+        super(429, code)
+      end
+    end
+
     def initialize(token, api: API, transport: Transport.new)
+      @limits = Limits.new
+      @lock = Mutex.new
       @token = token
       @api = api
       @transport = transport
@@ -38,15 +51,20 @@ module SpinCord
 
     def token? = !@token.empty?
 
-    def call(method, path, body = nil)
-      headers = { "authorization" => "Bot #{@token}", "user-agent" => USER_AGENT }
+    def call(method, path, body = nil) = perform(method, path, body, token?)
+
+    def perform(method, path, body, authenticated)
+      headers = { "user-agent" => USER_AGENT }
+      headers["authorization"] = "Bot #{@token}" if authenticated
       headers["content-type"] = "application/json" unless body.nil?
       payload = body.nil? ? "" : JSON.generate(body)
-      answer = request(method, path, headers, payload)
+      answer = @lock.synchronize { request(method, path, headers, payload) }
       decode(answer.status, answer.body)
     rescue JSON::GeneratorError
       raise Error.new(0), cause: nil
     end
+
+    private :perform
 
     # Classify a failed response from a recorded request.
     def self.refusal(status, body)
@@ -62,18 +80,25 @@ module SpinCord
     private
 
     def request(method, path, headers, payload)
-      answer = send_once(method, path, headers, payload)
-      (ATTEMPTS - 1).times do
-        break unless answer.status == 429
+      route = @limits.route(method, path)
+      ATTEMPTS.times do |attempt|
+        wait = @limits.remaining(route)
+        raise RateLimited, wait if wait > MAX_WAIT
 
-        sleep retry_wait(answer.body)
+        sleep wait if wait.positive?
         answer = send_once(method, path, headers, payload)
+        delay = @limits.record(route, answer)
+        return answer unless answer.status == 429
+
+        raise RateLimited.new(delay, Client.refusal(429, answer.body).code) if delay > MAX_WAIT || attempt == ATTEMPTS - 1
       end
-      answer
+      raise Error, 429
     end
 
     def send_once(method, path, headers, payload)
       answer = @transport.request(method, @api + path, headers, payload)
+      return answer if answer.is_a?(Answer)
+
       Answer.new(answer.status, answer.body)
     rescue StandardError
       raise Error.new(0), cause: nil
@@ -87,17 +112,6 @@ module SpinCord
       JSON.parse(body)
     rescue JSON::ParserError
       raise Error.new(status), cause: nil
-    end
-
-    def retry_wait(body)
-      record = JSON.parse(body)
-      seconds = record["retry_after"] if record.is_a?(Hash)
-      return 1.0 unless seconds.is_a?(Integer) || seconds.is_a?(Float)
-
-      # Spinel versions supported by this gem do not consistently implement Float#clamp.
-      [[seconds.to_f, 0.0].max, MAX_WAIT].min # rubocop:disable Style/ComparableClamp
-    rescue JSON::ParserError
-      1.0
     end
   end
 end

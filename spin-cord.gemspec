@@ -5,7 +5,7 @@ Gem::Specification.new do |spec|
   spec.version = SpinCord::VERSION
   spec.authors = ["SpinCord contributors"]
   spec.summary = "Discord bot requests and sign-in for CRuby and Spinel"
-  spec.description = "Discord bot HTTP calls, interaction signatures, OAuth2 sign-in and message splitting."
+  spec.description = "Discord messages, polls, webhooks, slash commands, interaction verification and OAuth2 sign-in."
   spec.license = "MIT"
   spec.homepage = "https://github.com/rubyspins/spin-cord"
   spec.required_ruby_version = ">= 3.2"

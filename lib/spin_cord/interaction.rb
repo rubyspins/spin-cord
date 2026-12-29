@@ -8,16 +8,27 @@ module SpinCord
     HEADER = ["302a300506032b6570032100"].pack("H*").freeze
 
     def self.signed?(key, signature, timestamp, body)
-      return false unless timestamp.is_a?(String) && !timestamp.empty? && body.is_a?(String)
-      return false unless hex?(key, /\A[0-9a-fA-F]{64}\z/) && hex?(signature, /\A[0-9a-fA-F]{128}\z/)
-
-      public_key = OpenSSL::PKey.read(HEADER + [key].pack("H*"))
-      public_key.verify(nil, [signature].pack("H*"), timestamp.b + body.b)
-    rescue OpenSSL::PKey::PKeyError
+      Verifier.new(key).signed?(signature, timestamp, body)
+    rescue ArgumentError, OpenSSL::PKey::PKeyError
       false
     end
 
-    def self.hex?(value, pattern) = value.is_a?(String) && value.b.match?(pattern)
-    private_class_method :hex?
+    # Parse one application key once for repeated requests.
+    class Verifier
+      def initialize(key)
+        raise ArgumentError, "invalid application key" unless key.is_a?(String) && key.b.match?(/\A[0-9a-fA-F]{64}\z/)
+
+        @key = OpenSSL::PKey.read(HEADER + [key].pack("H*"))
+      end
+
+      def signed?(signature, timestamp, body)
+        return false unless timestamp.is_a?(String) && !timestamp.empty? && body.is_a?(String)
+        return false unless signature.is_a?(String) && signature.b.match?(/\A[0-9a-fA-F]{128}\z/)
+
+        @key.verify(nil, [signature].pack("H*"), timestamp.b + body.b)
+      rescue OpenSSL::PKey::PKeyError
+        false
+      end
+    end
   end
 end

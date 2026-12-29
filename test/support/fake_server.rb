@@ -36,7 +36,7 @@ class DiscordFixture
   def serve
     loop do
       socket = @server.accept
-      answer(socket)
+      loop { break unless answer(socket) }
     ensure
       socket&.close
     end
@@ -51,11 +51,17 @@ class DiscordFixture
     @counts[path] += 1
     if path == "/slow"
       sleep 0.4
-      return
+      return false
     end
 
     status, data = response(method, path, headers, body)
-    socket.write("HTTP/1.1 #{status} Fixture\r\nConnection: close\r\nContent-Length: #{data.bytesize}\r\n\r\n#{data}")
+    keep = path == "/reuse" && @counts[path] == 1
+    extra = path == "/channels/1/messages" ? "X-RateLimit-Bucket: x\r\nX-RateLimit-Remaining: 0\r\nX-RateLimit-Reset-After: 60\r\n" : ""
+    extra = "X-RateLimit-Bucket: x\r\n" if path == "/channels/1/info"
+    extra = "Retry-After: 15\r\n" if path == "/header"
+    connection = keep ? "keep-alive" : "close"
+    socket.write("HTTP/1.1 #{status} Fixture\r\n#{extra}Connection: #{connection}\r\nContent-Length: #{data.bytesize}\r\n\r\n#{data}")
+    keep
   end
 
   def read_headers(socket)
@@ -71,14 +77,26 @@ class DiscordFixture
     return oauth(headers, body) if method == "POST" && path == "/oauth2/token"
     return profile(headers) if method == "GET" && path == "/v10/users/@me"
 
+    if path.start_with?("/interactions/", "/webhooks/")
+      raise "Unexpected authorization" if headers["authorization"]
+
+      return echo(method, path, body)
+    end
+
     raise "Wrong bot authorization" unless headers["authorization"] == "Bot fixture-secret"
     raise "Wrong bot User-Agent" unless headers["user-agent"] == "DiscordBot (https://github.com/rubyspins/spin-cord, 0.1.0)"
+
+    return [200, '{"id":"7"}'] if path == "/users/@me/channels" && JSON.parse(body)["recipient_id"] == "8"
+    return echo(method, path, body) if path.start_with?("/channels/7/", "/applications/")
 
     bot_response(method, path, headers, body)
   end
 
+  def echo(method, path, body) = [200, JSON.generate([method, path, body.empty? ? {} : JSON.parse(body)])]
+
   def bot_response(method, path, headers, body)
     case path
+    when "/channels/1/info", "/reuse", "/channels/1/messages", "/channels/2/messages" then [200, "{}"]
     when "/ok"
       unless method == "POST" && headers["content-type"] == "application/json" && JSON.parse(body) == { "content" => "test" }
         raise "Wrong JSON request"
@@ -89,6 +107,8 @@ class DiscordFixture
       raise "Wrong pin request" unless method == "PUT" && body.empty?
 
       [204, ""]
+    when "/header" then [429, "{}"]
+    when "/global" then [429, '{"global":true,"retry_after":60}']
     when "/bad" then [400, '{"code":50035,"message":"fixture-secret"}']
     when "/unauthorized" then [401, "{}"]
     when "/closed" then [403, '{"code":50007}']
@@ -122,6 +142,7 @@ class DiscordFixture
     case form["code"]
     when "activity" then raise "Activity sent a callback" if form.key?("redirect_uri")
     when "browser" then raise "Wrong callback" unless form["redirect_uri"] == "https://callback.example"
+    when "busy" then return [429, "{}"]
     when "wrong" then return [400, '{"error":"invalid_grant","error_description":"fixture-secret"}']
     when "wrong-scope" then return [200, '{"token_type":"Bearer","scope":"email","access_token":"fixture-token"}']
     when "unavailable" then return [503, "fixture-secret"]
