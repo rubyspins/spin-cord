@@ -1,0 +1,115 @@
+module SpinCord
+  VERSION: String
+
+  def self.pieces: (String text, ?Integer limit) -> Array[String]
+
+  interface _Answer
+    def status: () -> Integer
+    def body: () -> String
+  end
+
+  interface _Transport
+    def request: (String method, String url, Hash[String, String] headers, String body) -> _Answer
+  end
+
+  class Answer
+    attr_reader status: Integer
+    attr_reader body: String
+    attr_reader headers: Hash[String, String]
+    def initialize: (untyped status, untyped body, ?Hash[String, String] headers) -> void
+  end
+
+  class Transport
+    def initialize: (?Numeric timeout, ?persistent: bool) -> void
+    def close: () -> untyped
+    def request: (String method, String url, Hash[String, String] headers, String body) -> _Answer
+  end
+
+  type id = String | Integer
+  type payload = Hash[String, untyped]
+  def self.embed: (title: String, ?description: String?, ?color: Integer?, ?fields: Array[payload]) -> payload
+  def self.poll: (String, Array[String], ?duration: Integer, ?multiselect: bool) -> payload
+  def self.message: (String?, Array[payload]?, payload?) -> payload
+
+  class Webhook
+    def initialize: (String, ?transport: _Transport) -> void
+    def execute: (?String?, ?embeds: Array[payload]?, ?poll: payload?, ?wait: bool) -> untyped
+  end
+
+  class Client
+    def send_message: (id, ?String?, ?embeds: Array[payload]?, ?poll: payload?) -> untyped
+    def send_dm: (id, String, ?embeds: Array[payload]?) -> untyped
+    def reply: (id, id, String) -> untyped
+    def edit_message: (id, id, String, ?embeds: Array[payload]?) -> untyped
+    def delete_message: (id, id) -> untyped
+    def pin: (id, id) -> untyped
+    def unpin: (id, id) -> untyped
+    def react: (id, id, String) -> untyped
+    def register_command: (id, String, String, ?guild: id?, ?options: Array[payload]) -> untyped
+    def respond: (id, String, String, ?ephemeral: bool) -> untyped
+    def defer: (id, String, ?ephemeral: bool) -> untyped
+    API: String
+    USER_AGENT: String
+
+    class Error < StandardError
+      attr_reader status: Integer
+      attr_reader code: Integer?
+      def initialize: (Integer status, ?Integer? code) -> void
+    end
+
+    class Unreachable < Error
+    end
+
+    class RateLimited < Error
+      attr_reader retry_after: Float
+      def initialize: (untyped seconds, ?Integer? code) -> void
+    end
+
+    def initialize: (String token, ?api: String, ?transport: _Transport) -> void
+    def token?: () -> bool
+    def self.refusal: (Integer status, String body) -> Error
+    def call: (String method, String path, ?untyped body) -> untyped
+
+    private
+
+    def request: (String, String, Hash[String, String], String) -> Answer
+    def send_once: (String, String, Hash[String, String], String) -> Answer
+    def decode: (Integer, String) -> untyped
+  end
+
+  module Interaction
+    class Verifier
+      def initialize: (untyped) -> void
+      def signed?: (untyped, untyped, untyped) -> bool
+    end
+    def self.signed?: (untyped key, untyped signature, untyped timestamp, untyped body) -> bool
+  end
+
+  class SignIn
+    API: String
+    AUTHORIZE: String
+
+    class Error < StandardError
+      attr_reader status: Integer
+      def initialize: (Integer status, String message) -> void
+    end
+
+    class BadCredential < Error
+    end
+
+    class Unavailable < Error
+    end
+
+    class NotConfigured < Error
+    end
+
+    def initialize: (String client_id, String secret, ?api: String, ?authorize: String, ?transport: _Transport) -> void
+    def authorization_url: (redirect_uri: String, state: String, ?prompt: String?) -> String
+    def exchange: (String code, ?String? redirect_uri, ?api: String) -> String
+    def user: (String token, ?api: String) -> untyped
+
+    private
+
+    def send_once: (String, String, Hash[String, String], String) -> Answer
+  end
+end
