@@ -1,0 +1,83 @@
+module SpinCord
+  VERSION: String
+
+  def self.pieces: (String text, ?Integer limit) -> Array[String]
+
+  interface _Answer
+    def status: () -> Integer
+    def body: () -> String
+  end
+
+  interface _Transport
+    def request: (String method, String url, Hash[String, String] headers, String body) -> _Answer
+  end
+
+  class Answer
+    attr_reader status: Integer
+    attr_reader body: String
+    def initialize: (untyped status, untyped body) -> void
+  end
+
+  class Transport
+    def initialize: (?Numeric timeout) -> void
+    def request: (String method, String url, Hash[String, String] headers, String body) -> _Answer
+  end
+
+  class Client
+    API: String
+    USER_AGENT: String
+
+    class Error < StandardError
+      attr_reader status: Integer
+      attr_reader code: Integer?
+      def initialize: (Integer status, ?Integer? code) -> void
+    end
+
+    class Unreachable < Error
+    end
+
+    def initialize: (String token, ?api: String, ?transport: _Transport) -> void
+    def token?: () -> bool
+    def self.refusal: (Integer status, String body) -> Error
+    def call: (String method, String path, ?untyped body) -> untyped
+
+    private
+
+    def request: (String, String, Hash[String, String], String) -> Answer
+    def send_once: (String, String, Hash[String, String], String) -> Answer
+    def decode: (Integer, String) -> untyped
+    def retry_wait: (String) -> Float
+  end
+
+  module Interaction
+    def self.signed?: (untyped key, untyped signature, untyped timestamp, untyped body) -> bool
+  end
+
+  class SignIn
+    API: String
+    AUTHORIZE: String
+
+    class Error < StandardError
+      attr_reader status: Integer
+      def initialize: (Integer status, String message) -> void
+    end
+
+    class BadCredential < Error
+    end
+
+    class Unavailable < Error
+    end
+
+    class NotConfigured < Error
+    end
+
+    def initialize: (String client_id, String secret, ?api: String, ?authorize: String, ?transport: _Transport) -> void
+    def authorization_url: (redirect_uri: String, state: String, ?prompt: String?) -> String
+    def exchange: (String code, ?String? redirect_uri, ?api: String) -> String
+    def user: (String token, ?api: String) -> untyped
+
+    private
+
+    def send_once: (String, String, Hash[String, String], String) -> Answer
+  end
+end
