@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Needs Ruby 3.4 or later. Ruby 3.2 has reached the end of its life, and 3.3 does in March 2027.
+
 ## 0.1.0
 
 - Send, edit, reply to, pin, react to and delete Discord messages on CRuby and Spinel. Add DMs, embeds, polls, webhooks and Unicode message splitting.
