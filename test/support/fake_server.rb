@@ -84,7 +84,7 @@ class DiscordFixture
     end
 
     raise "Wrong bot authorization" unless headers["authorization"] == "Bot fixture-secret"
-    raise "Wrong bot User-Agent" unless headers["user-agent"] == "DiscordBot (https://github.com/rubyspins/spin-cord, 0.1.0)"
+    raise "Wrong bot User-Agent" unless headers["user-agent"] == "DiscordBot (https://github.com/rubyspins/spin-cord, 0.1.1)"
 
     return [200, '{"id":"7"}'] if path == "/users/@me/channels" && JSON.parse(body)["recipient_id"] == "8"
     return echo(method, path, body) if path.start_with?("/channels/7/", "/applications/")
