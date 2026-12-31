@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module SpinCord
   # Cuts at grapheme boundaries and measures the budget in UTF-16 code units.
   module Text

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module SpinCord
   def self.embed(title:, description: nil, color: nil, fields: [])
     data = { "title" => title }
